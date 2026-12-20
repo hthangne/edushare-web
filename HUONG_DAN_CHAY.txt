@@ -1,0 +1,41 @@
+============================================================
+  EDUSHARE - HUONG DAN CHAY DU AN WEB
+  Nhom G6 - Lop L01 - Mon Thuong mai dien tu (HCMUT)
+============================================================
+
+YEU CAU DUY NHAT:
+- May tinh da cai Node.js phien ban 18 tro len.
+  (Neu chua co, tai mien phi ban LTS tai: https://nodejs.org)
+
+------------------------------------------------------------
+CACH 1: CHAY NHANH 1 CLICK (DANH CHO WINDOWS)
+------------------------------------------------------------
+1. Giai nen file edushare-web.zip ra mot thu muc bat ky.
+2. Mo thu muc edushare-web va nhap dup vao file:
+   CHAY_WEB.bat
+3. Lan dau chay, cua so se tu dong cai thu vien (khoang 20-30 giay)
+   va tu dong mo trinh duyet tai: http://localhost:5173
+4. Muon dung trang web: dong cua so den hoac nhan Ctrl + C.
+
+------------------------------------------------------------
+CACH 2: CHAY BANG TERMINAL / POWERSHELL (WINDOWS / MACOS / LINUX)
+------------------------------------------------------------
+1. Giai nen file edushare-web.zip.
+2. Mo Terminal / PowerShell tai thu muc edushare-web.
+3. Chay lan luot 2 lenh sau:
+
+   npm install
+   npm run dev
+
+4. Mo trinh duyet va truy cap dia chi hien ra (thuong la http://localhost:5173).
+5. Muon dung trang web: nhan Ctrl + C trong Terminal.
+
+------------------------------------------------------------
+DU LIEU MAU DE DEMO NHANH CAC LUONG
+------------------------------------------------------------
+- Email xac thuc sinh vien : minhquan@hcmut.edu.vn
+- Ma OTP mau               : 261027
+- Ma Share ID mau          : EDU8X2K9 (nhan nut "Nhap Share ID" tren thanh menu)
+- Ma Pass khoa hoc mau     : PASS7K2M (nhan "Dung ma Pass mau" trong o Nhap Share ID)
+- Dat lai du lieu ban dau  : Nhan nut "Quan · Da xac thuc" (goc phai tren)
+                             -> chon "Dat lai du lieu mau".

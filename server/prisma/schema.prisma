@@ -1,0 +1,394 @@
+// EduShare Canonical Database Schema (PostgreSQL — Supabase / Render)
+// Đồng bộ ERD Chương 4 & Mở rộng bảo mật / thanh toán Chương 5 (Nhóm G6 - CO3027 HCMUT)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  user_id             String              @id @default(uuid())
+  edu_email           String              @unique // Email đăng nhập chính (chấp nhận mọi Gmail / email cá nhân / .edu.vn)
+  is_student_verified Boolean             @default(false) // Đã xác thực email sinh viên .edu.vn để hưởng ưu đãi SV
+  student_edu_email   String?             @unique // Email .edu.vn đã xác thực (nếu có)
+  university_code     String              @default("GENERAL")
+  school_name         String              @default("Tài khoản phổ thông")
+  full_name           String
+  short_name          String
+  password_hash       String
+  role                String              @default("STUDENT") // STUDENT | INSTRUCTOR | ADMIN
+  current_plan        String              @default("FREE")    // FREE | EDU_PLUS | EDU_TEAM
+  plan_expires_at     DateTime?
+  is_verified         Boolean             @default(false)
+  is_active           Boolean             @default(true)
+  privacy_accepted_at DateTime?
+  privacy_version     String              @default("2026.1")
+  created_at          DateTime            @default(now())
+  updated_at          DateTime            @updatedAt
+
+  instructor_profile  InstructorProfile?
+  courses_taught      Course[]            @relation("InstructorCourses")
+  orders              Order[]             @relation("BuyerOrders")
+  order_memberships   OrderMember[]
+  enrollments         Enrollment[]
+  subscriptions       UserSubscription[]
+  owned_share_tokens  ShareToken[]        @relation("TokenOwner")
+  share_participations ShareParticipant[]
+  reviews             Review[]
+  audit_logs          AuditLog[]
+  revoked_tokens      RevokedToken[]
+
+  @@map("users")
+}
+
+model EmailOtp {
+  id            String    @id @default(uuid())
+  email         String
+  purpose       String    @default("REGISTER") // REGISTER | RESET_PASSWORD
+  otp_hash      String
+  expires_at    DateTime
+  attempt_count Int       @default(0)
+  consumed_at   DateTime?
+  created_at    DateTime  @default(now())
+
+  @@index([email, purpose])
+  @@map("email_otps")
+}
+
+model RevokedToken {
+  id         String   @id @default(uuid())
+  jti        String   @unique
+  user_id    String
+  reason     String   @default("LOGOUT") // LOGOUT | PASSWORD_CHANGE | ADMIN_REVOKE
+  expires_at DateTime
+  revoked_at DateTime @default(now())
+
+  user       User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@index([user_id])
+  @@map("revoked_tokens")
+}
+
+model InstructorProfile {
+  id                     String    @id @default(uuid())
+  user_id                String    @unique
+  cccd_encrypted         String
+  tax_code_encrypted     String
+  bank_account_encrypted String
+  bank_name              String
+  cccd_last4             String
+  bank_last4             String
+  verified_by_admin_id   String?
+  verified_at            DateTime?
+  created_at             DateTime  @default(now())
+  updated_at             DateTime  @updatedAt
+
+  user                   User      @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@map("instructor_profiles")
+}
+
+model SubscriptionPlan {
+  plan_id                String             @id @default(uuid())
+  code                   String             @unique // FREE | EDU_PLUS | EDU_TEAM
+  name                   String
+  price                  Int
+  duration_days          Int
+  max_share_slots        Int
+  share_duration_minutes Int
+  free_pass_quota        Int                @default(1)
+  description            String
+
+  orders                 Order[]
+  user_subscriptions     UserSubscription[]
+
+  @@map("subscription_plans")
+}
+
+model UserSubscription {
+  id              String           @id @default(uuid())
+  user_id         String
+  plan_id         String
+  source_order_id String?
+  start_date      DateTime         @default(now())
+  end_date        DateTime
+  status          String           @default("ACTIVE") // ACTIVE | EXPIRED
+
+  user            User             @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  plan            SubscriptionPlan @relation(fields: [plan_id], references: [plan_id])
+
+  @@index([user_id, status])
+  @@map("user_subscriptions")
+}
+
+model Course {
+  course_id        String       @id
+  code             String
+  category_label   String
+  school           String
+  school_full      String
+  subtitle_tag     String       @default("ÔN TẬP CHUYÊN SÂU")
+  banner_theme     String       @default("blue")
+  title            String
+  full_title       String
+  instructor_id    String
+  instructor_name  String
+  instructor_bio   String
+  rating           Float        @default(5.0)
+  review_count     Int          @default(0)
+  student_count    Int          @default(0)
+  lesson_count     Int          @default(12)
+  chapter_count    Int          @default(3)
+  total_hours      String       @default("10 giờ video")
+  semester         String       @default("HK261")
+  individual_price Int
+  group_price      Int
+  group_size       Int          @default(3)
+  group3_discount  Int          @default(30)
+  group5_discount  Int          @default(40)
+  supports_pass    Boolean      @default(true)
+  trailer_duration String       @default("02:30")
+  trailer_tagline  String       @default("")
+  overview_json    String       @default("[]")
+  materials_json   String       @default("[]")
+  status           String       @default("PUBLISHED") // DRAFT | PENDING_REVIEW | PUBLISHED | REJECTED
+  created_at       DateTime     @default(now())
+  updated_at       DateTime     @updatedAt
+
+  instructor       User         @relation("InstructorCourses", fields: [instructor_id], references: [user_id])
+  chapters         Chapter[]
+  orders           Order[]
+  enrollments      Enrollment[]
+  share_tokens     ShareToken[]
+  reviews          Review[]
+
+  @@index([school, code])
+  @@index([status])
+  @@map("courses")
+}
+
+model Chapter {
+  chapter_id  String   @id
+  course_id   String
+  number      String
+  title       String
+  meta        String
+  previewable Boolean  @default(false)
+  sort_order  Int      @default(0)
+
+  course      Course   @relation(fields: [course_id], references: [course_id], onDelete: Cascade)
+  lessons     Lesson[]
+
+  @@index([course_id, sort_order])
+  @@map("chapters")
+}
+
+model Lesson {
+  lesson_id     String           @id
+  chapter_id    String
+  number        String
+  title         String
+  duration      String
+  chapter_label String
+  slides_json   String           @default("[]")
+  video_key     String           @default("sample-hls/master.m3u8")
+  sort_order    Int              @default(0)
+
+  chapter       Chapter          @relation(fields: [chapter_id], references: [chapter_id], onDelete: Cascade)
+  progress      LessonProgress[]
+
+  @@index([chapter_id, sort_order])
+  @@map("lessons")
+}
+
+model Order {
+  order_id              String               @id @default(uuid())
+  transaction_ref       String               @unique
+  buyer_id              String
+  course_id             String?
+  plan_id               String?
+  order_type            String               // SINGLE_COURSE | GROUP_COURSE | SUBSCRIPTION_PLAN | PASS_FEE
+  payment_method        String               @default("VNPAY") // VNPAY | MOMO | ZALOPAY | SEPAY
+  quantity              Int                  @default(1)
+  original_amount       Int
+  discount_amount       Int                  @default(0)
+  total_amount          Int
+  status                String               @default("PENDING") // PENDING | PAID | FAILED | CANCELLED | EXPIRED | REFUND_REQUIRED
+  expires_at            DateTime
+  gateway_txn_no        String?
+  gateway_response_code String?
+  refund_reference      String?
+  paid_at               DateTime?
+  created_at            DateTime             @default(now())
+  updated_at            DateTime             @updatedAt
+
+  buyer                 User                 @relation("BuyerOrders", fields: [buyer_id], references: [user_id])
+  course                Course?              @relation(fields: [course_id], references: [course_id])
+  plan                  SubscriptionPlan?    @relation(fields: [plan_id], references: [plan_id])
+  order_members         OrderMember[]
+  status_history        OrderStatusHistory[]
+  revenue_ledger        RevenueLedger?
+  enrollments           Enrollment[]
+
+  @@index([buyer_id, created_at])
+  @@index([status, expires_at])
+  @@map("orders")
+}
+
+model OrderMember {
+  id             String @id @default(uuid())
+  order_id       String
+  member_user_id String
+
+  order          Order  @relation(fields: [order_id], references: [order_id], onDelete: Cascade)
+  member         User   @relation(fields: [member_user_id], references: [user_id])
+
+  @@unique([order_id, member_user_id])
+  @@map("order_members")
+}
+
+model OrderStatusHistory {
+  id          String   @id @default(uuid())
+  order_id    String
+  from_status String?
+  to_status   String
+  actor_type  String   // USER | VNPAY_IPN | SYSTEM | ADMIN
+  actor_id    String?
+  note        String?
+  is_internal Boolean  @default(false)
+  created_at  DateTime @default(now())
+
+  order       Order    @relation(fields: [order_id], references: [order_id], onDelete: Cascade)
+
+  @@index([order_id, created_at])
+  @@map("order_status_history")
+}
+
+model RevenueLedger {
+  id               String   @id @default(uuid())
+  order_id         String   @unique
+  instructor_id    String?
+  gross_amount     Int
+  instructor_share Int
+  platform_share   Int
+  share_ratio_note String
+  created_at       DateTime @default(now())
+
+  order            Order    @relation(fields: [order_id], references: [order_id], onDelete: Cascade)
+
+  @@index([instructor_id])
+  @@map("revenue_ledger")
+}
+
+model Enrollment {
+  enrollment_id   String           @id @default(uuid())
+  user_id         String
+  course_id       String
+  source_order_id String?
+  access_type     String           @default("OWNER") // OWNER | SHARED_TEMP | PASSED_OWNER
+  is_active       Boolean          @default(true)
+  is_passed       Boolean          @default(false)
+  expires_at      DateTime?
+  created_at      DateTime         @default(now())
+  updated_at      DateTime         @updatedAt
+
+  user            User             @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+  course          Course           @relation(fields: [course_id], references: [course_id], onDelete: Cascade)
+  source_order    Order?           @relation(fields: [source_order_id], references: [order_id])
+  lesson_progress LessonProgress[]
+  share_tokens    ShareToken[]
+
+  @@unique([user_id, course_id, source_order_id])
+  @@index([user_id, course_id])
+  @@map("enrollments")
+}
+
+model LessonProgress {
+  id            String     @id @default(uuid())
+  enrollment_id String
+  lesson_id     String
+  completed_at  DateTime   @default(now())
+
+  enrollment    Enrollment @relation(fields: [enrollment_id], references: [enrollment_id], onDelete: Cascade)
+  lesson        Lesson     @relation(fields: [lesson_id], references: [lesson_id], onDelete: Cascade)
+
+  @@unique([enrollment_id, lesson_id])
+  @@map("lesson_progress")
+}
+
+model ShareToken {
+  token_id            String             @id @default(uuid())
+  code                String             @unique
+  token_type          String             // SHARE | PASS
+  enrollment_id       String
+  course_id           String
+  owner_id            String
+  source_order_id     String?
+  max_activations     Int                @default(5)
+  current_activations Int                @default(0)
+  duration_minutes    Int                @default(60)
+  expires_at          DateTime?
+  status              String             @default("ACTIVE") // ACTIVE | PENDING_PAYMENT | REVOKED | EXPIRED | REDEEMED
+  redeemed_by_user_id String?
+  redeemed_at         DateTime?
+  created_at          DateTime           @default(now())
+
+  enrollment          Enrollment         @relation(fields: [enrollment_id], references: [enrollment_id], onDelete: Cascade)
+  course              Course             @relation(fields: [course_id], references: [course_id], onDelete: Cascade)
+  owner               User               @relation("TokenOwner", fields: [owner_id], references: [user_id])
+  participants        ShareParticipant[]
+
+  @@index([course_id, status])
+  @@map("share_tokens")
+}
+
+model ShareParticipant {
+  id         String     @id @default(uuid())
+  token_id   String
+  user_id    String
+  joined_at  DateTime   @default(now())
+  left_at    DateTime?
+
+  token      ShareToken @relation(fields: [token_id], references: [token_id], onDelete: Cascade)
+  user       User       @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@unique([token_id, user_id])
+  @@map("share_participants")
+}
+
+model Review {
+  id             String   @id @default(uuid())
+  course_id      String
+  user_id        String
+  rating         Float
+  content        String
+  reviewer_badge String   @default("OWNER") // OWNER | PASSED_OWNER
+  created_at     DateTime @default(now())
+
+  course         Course   @relation(fields: [course_id], references: [course_id], onDelete: Cascade)
+  user           User     @relation(fields: [user_id], references: [user_id], onDelete: Cascade)
+
+  @@unique([course_id, user_id])
+  @@map("reviews")
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  actor_id      String?
+  actor_role    String   @default("SYSTEM")
+  action        String
+  target_type   String
+  target_id     String?
+  metadata_json String   @default("{}")
+  ip_address    String?
+  created_at    DateTime @default(now())
+
+  actor         User?    @relation(fields: [actor_id], references: [user_id], onDelete: SetNull)
+
+  @@index([action, created_at])
+  @@map("audit_logs")
+}

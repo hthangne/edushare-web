@@ -1,0 +1,16 @@
+node_modules
+dist
+.DS_Store
+*.local
+
+# Secret Separation — không bao giờ commit tệp .env hoặc DB cục bộ lên GitHub
+.env
+.env.*
+!.env.example
+server/.env
+server/.env.*
+!server/.env.example
+server/prisma/*.db
+server/prisma/*.db-journal
+server/prisma/schema.sqlite.prisma
+server/backups
