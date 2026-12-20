@@ -70,7 +70,10 @@ export class InstructorController {
       limits: { fileSize: 10 * 1024 * 1024 },
     }),
   )
-  uploadAsset(@UploadedFile() file: Express.Multer.File) {
+  uploadAsset(
+    @UploadedFile()
+    file: { originalname: string; mimetype: string; size: number } | undefined,
+  ) {
     if (!file) {
       throw new BadRequestException('Vui lòng đính kèm tệp tải lên.');
     }
