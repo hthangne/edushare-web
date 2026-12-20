@@ -32,6 +32,34 @@ export class MailerService {
       return { delivered: true, mode: 'console-fallback' };
     }
 
+    // Ưu tiên 0: Google Apps Script HTTPS Webhook (dùng chính Gmail cá nhân gửi tới MỌI email qua cổng 443, không cần Brevo/Resend)
+    const googleWebhookUrl = process.env.GOOGLE_MAIL_WEBHOOK_URL;
+    if (googleWebhookUrl) {
+      try {
+        const res = await fetch(googleWebhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          redirect: 'follow',
+          body: JSON.stringify({
+            secret: process.env.GOOGLE_MAIL_WEBHOOK_SECRET || process.env.OTP_PEPPER || 'edushare-mail',
+            to: cleanEmail,
+            subject,
+            html: htmlContent,
+            text: textContent,
+          }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (res.ok) {
+          this.logger.log(`[OTP-GOOGLE-SCRIPT-HTTPS] Sent OTP to ${cleanEmail}`);
+          return { delivered: true, mode: 'google-apps-script-https' };
+        }
+        const errBody = await res.text().catch(() => '');
+        this.logger.error(`[OTP-GOOGLE-SCRIPT-FAILED] HTTP ${res.status}: ${errBody}`);
+      } catch (err) {
+        this.logger.error(`[OTP-GOOGLE-SCRIPT-ERROR] ${String(err)}`);
+      }
+    }
+
     // Ưu tiên 1: Brevo HTTPS API (cổng 443 — không bao giờ bị Render Free chặn SMTP, gửi miễn phí tới mọi .edu.vn / Gmail)
     const brevoApiKey = process.env.BREVO_API_KEY;
     if (brevoApiKey) {
