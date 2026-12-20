@@ -21,6 +21,9 @@ export default function StudentVerifyModal() {
       setError('');
       setOtp('');
       setDevOtpHint('');
+      setSubmitting(false);
+    } else {
+      setSubmitting(false);
     }
   }, [studentVerifyModalOpen]);
 

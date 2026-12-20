@@ -184,6 +184,9 @@ export function AppProvider({ children }) {
     setUser(null);
     setEnrollments([]);
     setOrders([]);
+    setStudentVerifyModalOpen(false);
+    setShareModalOpen(false);
+    setMembershipModalOpen(false);
     setRoute('auth');
     showToast('Đã đăng xuất và thu hồi phiên đăng nhập (JTI Blacklist).', 'info');
   }, [showToast]);
