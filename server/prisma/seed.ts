@@ -623,12 +623,35 @@ export async function seedDatabase(client: PrismaClient = prisma) {
   const existingHistory = await client.orderStatusHistory.findFirst({
     where: { order_id: seedOrder.order_id, to_status: 'PAID' },
   });
+  const seedCreatedAt = new Date(Date.now() - 60 * 1000);
+  const seedPaidAt = new Date();
   if (!existingHistory) {
     await client.orderStatusHistory.createMany({
       data: [
-        { order_id: seedOrder.order_id, from_status: null, to_status: 'PENDING', actor_type: 'USER', actor_id: 'usr-sv-quan', note: 'Khởi tạo đơn hàng CO3027' },
-        { order_id: seedOrder.order_id, from_status: 'PENDING', to_status: 'PAID', actor_type: 'VNPAY_IPN', note: 'VNPay IPN xác nhận thành công (00)' },
+        {
+          order_id: seedOrder.order_id,
+          from_status: null,
+          to_status: 'PENDING',
+          actor_type: 'USER',
+          actor_id: 'usr-sv-quan',
+          note: 'Khởi tạo đơn hàng CO3027',
+          created_at: seedCreatedAt,
+        },
+        {
+          order_id: seedOrder.order_id,
+          from_status: 'PENDING',
+          to_status: 'PAID',
+          actor_type: 'VNPAY_IPN',
+          note: 'VNPay IPN xác nhận thành công (00)',
+          created_at: seedPaidAt,
+        },
       ],
+    });
+  } else {
+    // Đảm bảo mốc thời gian PENDING luôn đứng trước PAID trên PostgreSQL
+    await client.orderStatusHistory.updateMany({
+      where: { order_id: seedOrder.order_id, to_status: 'PENDING', from_status: null },
+      data: { created_at: new Date(existingHistory.created_at.getTime() - 60 * 1000) },
     });
   }
 

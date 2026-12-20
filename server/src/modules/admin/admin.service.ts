@@ -166,7 +166,7 @@ export class AdminService {
     const [orders, ledgers, shareTokens] = await Promise.all([
       this.prisma.order.findMany({
         include: {
-          status_history: { orderBy: { created_at: 'desc' }, take: 1 },
+          status_history: { orderBy: { created_at: 'desc' } },
           order_members: true,
         },
       }),
@@ -184,9 +184,14 @@ export class AdminService {
     );
 
     // 2. Lịch sử trạng thái khớp ORDERS.status
-    const badHistoryOrders = orders.filter(
-      (o) => o.status_history.length > 0 && o.status_history[0].to_status !== o.status,
-    );
+    const badHistoryOrders = orders.filter((o) => {
+      if (o.status_history.length === 0) return false;
+      const maxTs = Math.max(...o.status_history.map((h) => h.created_at.getTime()));
+      const latestAtMaxTs = o.status_history.filter((h) => h.created_at.getTime() === maxTs);
+      // Nếu có 2 bản ghi cùng 1 mili-giây (ví dụ PENDING -> PAID), ưu tiên bản ghi chuyển trạng thái (from_status != null)
+      const finalEntry = latestAtMaxTs.find((h) => h.from_status !== null) || latestAtMaxTs[0];
+      return finalEntry.to_status !== o.status;
+    });
 
     // 3. Đối soát RevenueLedger cho tất cả đơn PAID
     const paidOrders = orders.filter((o) => o.status === 'PAID');
